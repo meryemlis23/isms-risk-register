@@ -63,5 +63,15 @@ window.Store = (() => {
     } else { data.assets = s.assets; data.risks = s.risks; persistLocal(); emit(); }
   }
 
-  return { start, save, remove, loadExample, get mode() { return mode; } };
+  // Remplace tout le registre (import d'une sauvegarde JSON déjà validée)
+  async function importAll(src) {
+    if (mode !== "db") { data.assets = src.assets; data.risks = src.risks; persistLocal(); return emit(); }
+    for (const c of COLL) {
+      const keep = new Set(src[c].map(o => o.id));
+      for (const o of data[c]) if (!keep.has(o.id)) await db.doc(c + "/" + o.id).delete();
+      for (const o of src[c]) await db.doc(c + "/" + o.id).set(o);
+    }
+  }
+
+  return { start, save, remove, loadExample, importAll, get mode() { return mode; } };
 })();

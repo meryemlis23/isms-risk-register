@@ -3,7 +3,7 @@
 const M = window.METHODE, A = window.ANNEXE_A, $ = s => document.querySelector(s);
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const d0 = new Date(), TODAY = `${d0.getFullYear()}-${String(d0.getMonth() + 1).padStart(2, "0")}-${String(d0.getDate()).padStart(2, "0")}`;
-const ROUTES = ["tableau", "actifs", "risques", "soa"];
+const ROUTES = ["tableau", "actifs", "risques", "soa", "rapport"];
 
 let D = { assets: [], risks: [], mode: "chargement" };
 let route = null, heatMode = "inh";
@@ -83,14 +83,14 @@ function recent() {
     ${all.map(h => `<tr class="click" data-risk="${esc(h.r.id)}"><td class="num">${esc(h.quand)}</td><td>${esc(h.r.code)}</td><td>${esc(h.quoi)}</td></tr>`).join("")}</tbody></table></div>` : "";
 }
 
-function heatmap() {
-  const key = heatMode === "inh" ? ["v", "i"] : ["rv", "ri"];
+function heatmap(mode = heatMode, still) {
+  const key = mode === "inh" ? ["v", "i"] : ["rv", "ri"];
   let h = `<div class="heat" role="grid" aria-label="Carte de chaleur vraisemblance × impact">`;
   for (let v = 5; v >= 1; v--) {
     h += `<div class="ax">${v} · ${M.vraisemblance[v - 1]}</div>`;
     for (let i = 1; i <= 5; i++) {
       const k = D.risks.filter(r => r[key[0]] === v && r[key[1]] === i).length, n = niveau(v * i);
-      h += `<button class="cell ${n.cls} ${k ? "on" : ""}" data-cell="${v},${i}" aria-label="Vraisemblance ${v}, impact ${i} : ${k} risque(s), niveau ${n.nom}">${k || ""}</button>`;
+      h += `<${still ? "div" : "button"} class="cell ${n.cls} ${k ? "on" : ""}" ${still ? "" : `data-cell="${v},${i}"`} aria-label="Vraisemblance ${v}, impact ${i} : ${k} risque(s), niveau ${n.nom}">${k || ""}</${still ? "div" : "button"}>`;
     }
   }
   h += `<div></div>${M.impact.map((x, i) => `<div class="ax">${i + 1} · ${x}</div>`).join("")}<div class="heat-x">Impact →  ·  ↑ Vraisemblance</div></div>`;
@@ -195,8 +195,82 @@ function soaFill() {
     </tbody></table><p class="note">${rows.length} mesure(s) affichée(s).</p>`;
 }
 
+// ---------- rapport de synthèse ----------
+function rapport() {
+  const R = [...D.risks].sort((a, b) => sInh(b) - sInh(a) || String(a.code).localeCompare(b.code));
+  const by = f => R.filter(f).length, ret = Object.keys(retained()).length;
+  const above = R.filter(r => sRes(r) > M.appetence), lt = R.filter(late), acc = R.filter(r => r.traitement === "Accepter");
+  const list = (rs, txt) => rs.length ? `<ul>${rs.map(r => `<li><b>${esc(r.code)}</b> ${esc(r.menace)} — ${txt(r)}</li>`).join("")}</ul>` : "<p>Aucun.</p>";
+  return `<article class="rep">
+  <p class="note noprint"><button class="btn" id="print">Imprimer ou enregistrer en PDF</button></p>
+  <h1>Rapport d'appréciation et de traitement des risques</h1>
+  <p class="lead">${esc(ORG.nom)} (exemple fictif) · Périmètre : ${esc(ORG.perimetre)} · Référentiel : ISO/IEC 27001:2022, méthode inspirée de l'ISO/IEC 27005:2022 · Édité le ${fmtDate(TODAY)}</p>
+
+  <h2>1. Synthèse</h2>
+  <p>L'appréciation couvre <b>${D.assets.length} actifs</b> et <b>${R.length} risques</b>. Avant traitement, <b>${by(r => sInh(r) >= 15)} risques sont critiques</b> et ${by(r => { const s = sInh(r); return s >= 10 && s < 15; })} élevés.
+  Une fois le plan réalisé, <b>${above.length} risque${above.length > 1 ? "s" : ""}</b> resterai${above.length > 1 ? "en" : ""}t au-dessus de l'appétence (score résiduel &gt; ${M.appetence}).
+  Le plan s'appuie sur <b>${ret} mesures de l'Annexe A</b> sur ${A.length}. Avancement : ${by(r => r.statut === "Traité")} traités, ${by(r => r.statut === "En cours")} en cours, ${by(r => r.statut === "Ouvert")} ouverts, dont <b>${lt.length} en retard</b>.</p>
+
+  <h2>2. Méthode</h2>
+  <p>Score = vraisemblance (1 à 5) × impact (1 à 5). Niveaux : ${M.niveaux.slice().reverse().map(n => `${n.nom} (≥ ${n.min})`).join(", ")}. Un risque est acceptable lorsque son score résiduel est inférieur ou égal à ${M.appetence}.</p>
+
+  <h2>3. Cartographie des risques</h2>
+  <div class="cols two">
+    <div><h3>Avant traitement</h3>${heatmap("inh", 1)}</div>
+    <div><h3>Après traitement (visé)</h3>${heatmap("res", 1)}</div>
+  </div>
+
+  <h2>4. Registre et plan de traitement</h2>
+  <table class="stack"><thead><tr><th>Réf.</th><th>Risque</th><th>Inhérent</th><th>Traitement</th><th>Mesures</th><th>Résiduel</th><th>Responsable</th><th>Échéance</th><th>Statut</th></tr></thead><tbody>
+  ${R.map(r => `<tr><td>${esc(r.code)}</td><td>${esc(r.menace)}<br><span class="note">${esc(assetOf(r.assetId)?.nom)}</span></td><td>${badge(sInh(r))}</td><td>${esc(r.traitement)}</td><td>${esc((r.mesures || []).join(", ") || "—")}</td><td>${badge(sRes(r))}</td><td>${esc(r.responsable)}</td><td class="num">${fmtDate(r.echeance)}</td><td>${esc(r.statut)}</td></tr>`).join("")}
+  </tbody></table>
+
+  <h2>5. Points d'attention</h2>
+  <h3>Actions en retard</h3>${list(lt, r => `échéance ${fmtDate(r.echeance)}, responsable ${esc(r.responsable)}`)}
+  <h3>Risques résiduels au-dessus de l'appétence</h3>${list(above, r => `score résiduel ${sRes(r)}`)}
+  <h3>Risques acceptés sans traitement complémentaire</h3>${list(acc, r => `score ${sInh(r)}, ${esc(r.plan)}`)}
+
+  <h2>6. Validation par la direction (§6.1.3 f)</h2>
+  <p>Les propriétaires des risques approuvent le plan de traitement et acceptent les risques résiduels présentés dans ce rapport.</p>
+  <div class="sign">${["Direction générale", "Responsable de la sécurité (RSSI)"].map(x => `<div><b>${x}</b><p>Nom :</p><p>Date :</p><p>Signature :</p></div>`).join("")}</div>
+  ${donnees()}
+  </article>`;
+}
+
+// ---------- sauvegarde et import ----------
+let pendingImport = null;
+function donnees() {
+  return `<section class="noprint"><h2>Annexe — Sauvegarde des données</h2>
+  <p>Exportez le registre complet (actifs, risques, historique) au format JSON pour l'archiver ou le transférer, puis réimportez-le ici ou dans une autre copie de l'application.</p>
+  <div class="tools"><button class="btn ghost" id="jsonCopy">Copier en JSON</button>${window.self === window.top ? '<button class="btn ghost" id="jsonDl">Télécharger (.json)</button>' : ""}
+  <label class="btn ghost" for="jsonFile">Importer un fichier JSON</label><input type="file" id="jsonFile" accept=".json,application/json" hidden></div>
+  <p id="impMsg" role="status"></p></section>`;
+}
+const exportData = () => JSON.stringify({ format: "isms-risk-register", version: 2, exporte: TODAY, organisation: ORG.nom, assets: D.assets, risks: D.risks }, null, 2);
+// Valide et normalise une sauvegarde : rejette tout ce qui n'a pas la forme attendue.
+function validate(o) {
+  const str = v => String(v ?? "").slice(0, 2000), int = (v, max) => Math.min(max, Math.max(1, Math.round(+v) || 1));
+  if (!o || !Array.isArray(o.assets) || !Array.isArray(o.risks)) throw new Error("le fichier doit contenir les listes « assets » et « risks »");
+  const ids = new Set(), refs = new Set(A.map(c => c.ref));
+  const assets = o.assets.map(a => { if (!a?.id || !a.code) throw new Error("actif sans id ou code"); ids.add(str(a.id));
+    return { id: str(a.id), code: str(a.code), nom: str(a.nom), type: M.typesActif.includes(a.type) ? a.type : "Information", proprietaire: str(a.proprietaire), c: int(a.c, 4), i: int(a.i, 4), d: int(a.d, 4), description: str(a.description) }; });
+  const risks = o.risks.map(r => { if (!r?.id || !r.code) throw new Error("risque sans id ou code"); if (!ids.has(str(r.assetId))) throw new Error(`le risque ${str(r.code)} vise un actif inconnu`);
+    return { id: str(r.id), code: str(r.code), assetId: str(r.assetId), menace: str(r.menace), vulnerabilite: str(r.vulnerabilite), v: int(r.v, 5), i: int(r.i, 5),
+      traitement: M.traitements.includes(r.traitement) ? r.traitement : "Réduire", mesures: (Array.isArray(r.mesures) ? r.mesures : []).map(String).filter(x => refs.has(x)),
+      plan: str(r.plan), responsable: str(r.responsable), echeance: /^\d{4}-\d{2}-\d{2}$/.test(r.echeance) ? r.echeance : "", statut: M.statuts.includes(r.statut) ? r.statut : "Ouvert",
+      rv: int(r.rv, 5), ri: int(r.ri, 5), historique: (Array.isArray(r.historique) ? r.historique : []).slice(0, 30).map(h => ({ quand: str(h?.quand), quoi: str(h?.quoi) })) }; });
+  return { assets, risks };
+}
+function readImport(file) {
+  const msg = $("#impMsg");
+  file.text().then(t => {
+    pendingImport = validate(JSON.parse(t));
+    msg.innerHTML = `Fichier valide : ${pendingImport.assets.length} actifs et ${pendingImport.risks.length} risques. L'import <b>remplace</b> le registre actuel. <button class="btn" id="impOk">Confirmer l'import</button>`;
+  }).catch(err => { pendingImport = null; msg.textContent = "Fichier refusé : " + (err.message || "JSON invalide") + "."; });
+}
+
 // ---------- rendu ----------
-const VIEWS = { tableau: [() => "", null], actifs: [actifsShell, actifsFill], risques: [risquesShell, risquesFill], soa: [soaShell, soaFill] };
+const VIEWS = { tableau: [dash, null], rapport: [rapport, null], actifs: [actifsShell, actifsFill], risques: [risquesShell, risquesFill], soa: [soaShell, soaFill] };
 function render(force) {
   const r = ROUTES.includes(location.hash.slice(1)) ? location.hash.slice(1) : "tableau";
   document.querySelectorAll("nav a").forEach(a => a.toggleAttribute("aria-current", a.getAttribute("href") === "#" + r));
@@ -205,7 +279,7 @@ function render(force) {
   const v = $("#view");
   if (D.mode === "chargement" || !D.pret) { v.innerHTML = `<p class="lead">Chargement du registre…</p>`; route = null; return; }
   if (D.vide) { v.innerHTML = `<div class="empty"><h1>Registre vide</h1><p class="lead">Commencez par un actif, ou chargez l'entreprise d'exemple.</p><button class="btn" id="seed">Charger l'exemple (Argane Distribution)</button> <button class="btn ghost" id="addA">+ Nouvel actif</button></div>`; route = null; return; }
-  if (r === "tableau") { v.innerHTML = dash(); route = r; return; }
+  if (!VIEWS[r][1]) { v.innerHTML = VIEWS[r][0](); route = r; return; }
   if (r !== route || force) { v.innerHTML = VIEWS[r][0](); route = r; }
   VIEWS[r][1]();
 }
@@ -322,6 +396,10 @@ document.addEventListener("click", e => {
   else if (t.dataset.asset) openAsset(D.assets.find(a => a.id === t.dataset.asset));
   else if (t.id === "addR") D.assets.length ? openRisk() : toast("Créez d'abord un actif.");
   else if (t.id === "addA") openAsset();
+  else if (t.id === "print") { if (window.self !== window.top) toast("L'impression est bloquée dans cet aperçu : utilisez la version GitHub Pages."); else print(); }
+  else if (t.id === "jsonCopy") navigator.clipboard.writeText(exportData()).then(() => toast("Sauvegarde JSON copiée."), () => toast("Copie refusée par le navigateur."));
+  else if (t.id === "jsonDl") { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([exportData()], { type: "application/json" })); a.download = `registre-risques-${TODAY}.json`; a.click(); }
+  else if (t.id === "impOk" && pendingImport) { const p = pendingImport; pendingImport = null; Store.importAll(p).then(() => toast("Registre importé.")).catch(() => toast("Import refusé : accès en lecture seule.")); }
   else if (t.id === "clrCell") { F.cell = null; render(); }
   else if (t.id === "cancel") { dlg.close(); draft = null; }
   else if (t.id === "del") del();
@@ -341,6 +419,7 @@ document.addEventListener("input", e => {
 document.addEventListener("change", e => {
   const m = { rniv: "niv", rtrt: "trt", rst: "st", ract: "actif" }[e.target.id];
   if (m) { F[m] = e.target.value; risquesFill(); }
+  if (e.target.id === "jsonFile" && e.target.files[0]) readImport(e.target.files[0]);
   if (e.target.id === "sret") { FS.ret = e.target.value; soaFill(); }
 });
 frm.addEventListener("submit", submit);

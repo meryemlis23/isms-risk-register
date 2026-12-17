@@ -90,6 +90,13 @@ dialog form{padding:22px}
 
 details summary{cursor:pointer;color:var(--teal-ink);font-weight:600;padding:6px 0}
 .hist{margin:6px 0 0;padding-inline-start:18px;font-size:14px}.hist li{margin:4px 0}
+h3{font-size:16px;margin:18px 0 8px}
+.rep h2{margin-top:36px}.rep p,.rep li{max-width:75ch}
+.cols.two{margin-top:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr))}
+.sign{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:24px;margin-top:16px}
+.sign div{border:1px solid var(--rule);padding:12px 16px;border-radius:6px}.sign p{margin:14px 0;border-bottom:1px dotted var(--rule)}
+@media print{header,#banner,.noprint,.toast,dialog{display:none!important}body{background:#fff;color:#000;font-size:12px}
+  main{padding:0}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}.rep h2{break-after:avoid}tr,.heat,.sign{break-inside:avoid}.cell{aspect-ratio:2}}
 .toast[hidden]{display:none}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;display:flex;gap:14px;align-items:center;font-size:14px;z-index:9}
 .toast button{background:none;border:0;color:inherit;text-decoration:underline;font-weight:600;min-height:32px}
