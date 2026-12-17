@@ -22,9 +22,13 @@ Ce qui est vérifié :
 | Une menace contenant `<script>` n'injecte pas de HTML | Protection XSS |
 | La SoA liste 93 mesures | Référentiel Annexe A complet |
 | Supprimer un actif qui a des risques est bloqué | Intégrité des données |
+| Un changement de statut apparaît dans l'historique du risque et sur le tableau de bord | Journal des modifications (v2) |
+| Le rapport affiche les deux cartographies et le bloc de validation | Rapport pour la direction (v2) |
+| Un fichier JSON mal formé est refusé | Validation de l'import (v2) |
+| Un fichier valide remplace le registre, son HTML est échappé, une mesure inexistante est écartée | Import sûr (v2) |
 | Aucune erreur JavaScript | Stabilité |
 
-Dernier résultat : **10/10 vérifications réussies** (Chrome, 17 décembre 2026).
+Dernier résultat : **17/17 vérifications réussies** (Chrome, 17 décembre 2026).
 
 ## Vérifications manuelles
 

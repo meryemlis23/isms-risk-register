@@ -15,12 +15,17 @@ Démonstration sur **Argane Distribution SARL**, une PME **fictive** de distribu
 | Traitement | Réduire / Transférer / Accepter / Éviter, mesures Annexe A, plan, responsable, échéance, statut, risque résiduel | §6.1.3, §8.3 |
 | Tableau de bord | Carte de chaleur 5×5 inhérent / résiduel, indicateurs, risques prioritaires, retards | §9.1 |
 | Déclaration d'applicabilité | 93 mesures, retenues ou non, justifiées par les risques traités | §6.1.3 d |
+| Journal des modifications | Qui a changé quoi sur chaque risque, avec date et heure (ancienne → nouvelle valeur) | §7.5, §8.2 |
+| Rapport pour la direction | Synthèse rédigée, cartographies avant/après, plan, points d'attention, bloc de signature, impression PDF | §6.1.3 f, §9.3 |
+| Sauvegarde et import | Export JSON du registre complet, import validé (contrôles de structure et d'intégrité) | §7.5.3 |
 
 Autres : recherche et filtres, clic sur la carte de chaleur pour filtrer le registre, export CSV (Excel), annulation des suppressions, mobile et thème sombre.
 
 | Carte de chaleur après traitement | Registre des risques |
 |---|---|
 | ![Carte résiduelle](docs/img/carte-residuelle.png) | ![Registre](docs/img/registre.png) |
+
+![Rapport pour la direction](docs/img/rapport.png)
 
 ## Démarrage rapide
 
@@ -50,6 +55,9 @@ Les données sont enregistrées dans le navigateur (`localStorage`). Le bouton �
 | 5. Entreprise d'exemple | [docs/05-donnees-demo.md](docs/05-donnees-demo.md) |
 | 6. Tests et vérifications | [docs/06-tests.md](docs/06-tests.md) |
 | 7. Mise en ligne sur GitHub | [docs/07-deploiement-github.md](docs/07-deploiement-github.md) |
+| 8. Journal des modifications (v2) | [docs/08-journal-modifications.md](docs/08-journal-modifications.md) |
+| 9. Rapport pour la direction (v2) | [docs/09-rapport-direction.md](docs/09-rapport-direction.md) |
+| 10. Sauvegarde et import JSON (v2) | [docs/10-sauvegarde-import.md](docs/10-sauvegarde-import.md) |
 
 ## Structure
 

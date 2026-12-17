@@ -35,6 +35,32 @@ const ok = (cond, msg) => { if (!cond) { console.error("ÉCHEC :", msg); process
   await page.goto(URL + "#actifs"); await page.waitForSelector("#tbl tbody tr");
   await page.click("tr[data-asset=a01]"); await page.click("#del");
   ok((await page.textContent("#ferr")).includes("risque(s) sont liés"), "suppression d'un actif lié bloquée");
+  await page.click("#cancel");
+
+  // v2 — journal des modifications
+  await page.goto(URL + "#risques"); await page.waitForSelector("#tbl tbody tr");
+  await page.click("tr[data-risk=r04]"); await page.selectOption("#f_statut", "En cours"); await page.click("button[value=ok]");
+  await page.click("tr[data-risk=r04]");
+  ok((await page.textContent("#frm details")).includes("Statut : Ouvert → En cours"), "journal : changement de statut tracé");
+  await page.click("#cancel");
+  await page.goto(URL + "#tableau"); await page.waitForSelector(".heat");
+  ok((await page.textContent("main")).includes("Dernières modifications"), "tableau de bord : dernières modifications");
+
+  // v2 — rapport
+  await page.goto(URL + "#rapport"); await page.waitForSelector(".rep");
+  ok(await page.locator(".rep .heat").count() === 2, "rapport : cartes avant et après traitement");
+  ok(await page.locator(".sign > div").count() === 2, "rapport : bloc de validation par la direction");
+
+  // v2 — import JSON
+  const bad = { name: "bad.json", mimeType: "application/json", buffer: Buffer.from('{"assets":[]}') };
+  await page.setInputFiles("#jsonFile", bad); await page.waitForTimeout(200);
+  ok((await page.textContent("#impMsg")).includes("Fichier refusé"), "import : fichier invalide refusé");
+  const good = { assets: [{ id: "x1", code: "A01", nom: "Actif importé", c: 9, i: 2, d: 2 }], risks: [{ id: "y1", code: "R01", assetId: "x1", menace: "<img src=x onerror=alert(1)>", v: 4, i: 4, mesures: ["8.5", "99.9"] }] };
+  await page.setInputFiles("#jsonFile", { name: "ok.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(good)) });
+  await page.waitForSelector("#impOk"); await page.click("#impOk"); await page.waitForTimeout(200);
+  await page.goto(URL + "#risques"); await page.waitForSelector("#tbl tbody tr");
+  ok(await page.locator("#tbl tbody tr").count() === 1 && await page.locator("#tbl img").count() === 0, "import : registre remplacé, contenu échappé");
+  ok((await page.textContent("#tbl")).includes("8.5") && !(await page.textContent("#tbl")).includes("99.9"), "import : mesure inconnue écartée");
 
   ok(errors.length === 0, "aucune erreur JavaScript " + (errors.join(" | ")));
   await page.evaluate(() => localStorage.clear());
