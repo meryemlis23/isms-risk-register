@@ -73,7 +73,14 @@ function dash() {
       ${theme.map(([l, k, , all]) => `<div class="bar"><span>${esc(l)}</span><i style="width:${k / all * 100}%"></i><span>${k}/${all}</span></div>`).join("")}
       <p class="note">Une mesure est retenue lorsqu'elle traite au moins un risque du registre. Voir la <a href="#soa">déclaration d'applicabilité</a>.</p>
     </div>
-  </div>`;
+  </div>
+  ${recent()}`;
+}
+
+function recent() {
+  const all = D.risks.flatMap(r => (r.historique || []).map(h => ({ ...h, r }))).sort((a, b) => b.quand.localeCompare(a.quand)).slice(0, 6);
+  return all.length ? `<div style="margin-top:40px"><h2>Dernières modifications</h2><table class="stack"><thead><tr><th>Date</th><th>Risque</th><th>Modification</th></tr></thead><tbody>
+    ${all.map(h => `<tr class="click" data-risk="${esc(h.r.id)}"><td class="num">${esc(h.quand)}</td><td>${esc(h.r.code)}</td><td>${esc(h.quoi)}</td></tr>`).join("")}</tbody></table></div>` : "";
 }
 
 function heatmap() {
@@ -243,6 +250,7 @@ function openRisk(r) {
     ${field("Responsable", inp("responsable", r.responsable))}${field("Échéance", inp("echeance", r.echeance, 'type="date"'))}
     ${field("Vraisemblance résiduelle", sel("rv", M.vraisemblance, r.rv, 1))}${field("Impact résiduel", sel("ri", M.impact, r.ri, 1))}
     <div class="score full" id="sc2"></div>
+    ${(r.historique || []).length ? `<details class="full"><summary>Historique des modifications (${r.historique.length})</summary><ul class="hist">${r.historique.map(h => `<li><b>${esc(h.quand)}</b> ${esc(h.quoi)}</li>`).join("")}</ul></details>` : ""}
   </div>${actions(n)}`;
   scores(); dlg.showModal();
 }
@@ -261,11 +269,22 @@ function readForm() {
   return { ...o, id: draft.id };
 }
 
+// Journal des modifications d'un risque (traçabilité, ISO 27001 §7.5 et §8.2)
+const LIB = { v: "Vraisemblance", i: "Impact", rv: "Vraisemblance résiduelle", ri: "Impact résiduel", traitement: "Traitement", statut: "Statut", responsable: "Responsable", echeance: "Échéance", mesures: "Mesures", menace: "Menace", assetId: "Actif" };
+function journal(old, o) {
+  const n = new Date(), quand = `${TODAY} ${String(n.getHours()).padStart(2, "0")}:${String(n.getMinutes()).padStart(2, "0")}`;
+  const val = (k, r) => k === "mesures" ? (r.mesures || []).slice().sort().join(", ") || "aucune" : k === "assetId" ? assetOf(r.assetId)?.code || "—" : r[k] || "—";
+  const ch = old ? Object.keys(LIB).filter(k => String(val(k, old)) !== String(val(k, o))).map(k => `${LIB[k]} : ${val(k, old)} → ${val(k, o)}`) : ["Création du risque"];
+  const hist = old?.historique || [];
+  return ch.length ? [{ quand, quoi: ch.join(" ; ") }, ...hist].slice(0, 30) : hist;
+}
+
 async function submit(e) {
   e.preventDefault();
   const o = readForm(), c = draft.kind === "asset" ? "assets" : "risks";
   if (!String(o.code).trim() || !(o.nom ?? o.menace)?.trim()) return ($("#ferr").textContent = "Renseignez la référence et le nom / la menace.");
   if (D[c].some(x => x.code === o.code && x.id !== o.id)) return ($("#ferr").textContent = `La référence ${o.code} existe déjà.`);
+  if (c === "risks") o.historique = journal(D.risks.find(x => x.id === o.id), o);
   dlg.close(); draft = null;
   try { await Store.save(c, o); toast(`${o.code} enregistré.`); }
   catch (err) { toast("Enregistrement refusé : vous n'avez peut-être qu'un accès en lecture."); }
